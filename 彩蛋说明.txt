@@ -1,0 +1,79 @@
+VRAMStage 防伪彩蛋 · 说明
+==========================
+
+这对字符串同时是「彩蛋」和「出处标记」：
+    hdhsgzg-451
+    the code shop of H
+
+
+一、在哪（两个入口，都是同一对字符串）
+
+1) 界面菜单里（默认藏起来）
+   打开 VRAMStage → **按住 Ctrl 不放** → 点顶部「帮助(&H)」
+   平时的「帮助」只有三项：打开使用说明 / 打开日志 / 关于
+   按住 Ctrl 会多出第四项：
+        hdhsgzg-451  ▸
+            └ the code shop of H
+   点「the code shop of H」→ 弹出说明框，里面就是全文。
+
+   （Ctrl 松手后再开菜单，这一项自动消失，所以平时看不见。）
+
+2) 命令行（最省事，不用点界面）
+   在程序目录里执行：
+        VRAMStage.exe --egg
+   输出正好两行：
+        hdhsgzg-451
+        the code shop of H
+   退出码 0；不读显卡、不读进程、不写任何配置。
+
+
+二、代码里在哪（VRAMStage.cs）
+
+    第  59 行   internal static class Egg
+    第  61 行       public const string Id   = "hdhsgzg-451";
+    第  62 行       public const string Shop = "the code shop of H";
+    第  64 行       public static string FullText()   ← 弹框里那段话
+
+    第  82 行   Headless.Run() 里的 --egg 分支（命令行出口）
+
+    第 2681 行  帮助菜单：eggRoot / eggSep
+                两项默认 Visible = false；
+                helpMenu.DropDownOpening 里按 Control.ModifierKeys 判断 Ctrl 是否按着，
+                按着就显示，没按就藏起来。
+
+  改版本号、改界面都不影响它。唯一的忌讳是把 Egg 类删了或者改掉这两个常量。
+
+
+三、怎么拿它验真伪
+
+1) 对拿到手的 exe 直接跑：
+        VRAMStage.exe --egg
+   两行字对得上 → 是从这份源码出去的（或至少抄了源码）
+   没有这个参数 / 报错 / 输出别的 → 不是这一份
+
+2) 不想运行，就扫二进制（杀软也不管这种只读检查）：
+   PowerShell 里：
+        $b = [IO.File]::ReadAllBytes('VRAMStage.exe')
+        $needle = [Text.Encoding]::Unicode.GetBytes('hdhsgzg-451')
+        # 在 $b 里按字节找 $needle，命中即带标记
+   注意：.NET 的字符串堆（#US）不是按 2 字节对齐的，
+   把整个文件当 UTF-16 解一遍经常会漏，用上面的字节级找法才准。
+
+   实测 2.9.6 的 exe：
+        hdhsgzg-451        命中 1 处
+        "code shop"        按字节命中 3 处（菜单项、提示文字、弹框正文各一处）
+
+
+四、为什么这么设计
+
+   · 字符串写死在源码里 —— 谁把 .cs 抄走换个名字编译，标记照样留在他的程序里。
+   · 菜单默认不显示 —— 不打扰正常使用，也不知道 Ctrl 的人根本发现不了。
+   · 命令行留了个出口 —— 验货时不用装、不用点，一条命令就出结果；
+     这也是最像"防伪码"的用法：让对方报一下他自己的 --egg 输出即可。
+   · 不影响功能：所有逻辑跟没有这个彩蛋时完全一样，只是多了两个字符串和一次菜单判断。
+
+
+五、文件说明
+
+   这份「彩蛋说明.txt」只放在工程目录（D:\creation\VRAMStage\）和源码包 VRAMStage.zip 里，
+   不进对外发布的「测试版」压缩包 —— 免得直接把谜底一起发出去。

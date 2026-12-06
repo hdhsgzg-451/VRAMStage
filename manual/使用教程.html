@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>VRAMStage 显存调度器 · 使用教程</title>
+<style>
+  @page { size: A4; margin: 17mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "微软雅黑", "Segoe UI", "PingFang SC", sans-serif;
+    font-size: 10.5pt; line-height: 1.78; color: #23272e;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  h1, h2, h3, h4 { font-weight: 700; color: #16202b; line-height: 1.35; }
+  h2 {
+    font-size: 17pt; margin: 0 0 10px 0; padding: 6px 0 8px 12px;
+    border-left: 6px solid #0e7c5a; border-bottom: 1px solid #d8dee6;
+    page-break-before: always; page-break-after: avoid;
+  }
+  h2 .num { color: #0e7c5a; margin-right: 8px; font-family: Consolas, monospace; }
+  h3 { font-size: 12.5pt; margin: 20px 0 6px 0; page-break-after: avoid;
+       border-left: 3px solid #b9c6d3; padding-left: 8px; }
+  h4 { font-size: 11pt; margin: 14px 0 4px 0; color: #33414f; page-break-after: avoid; }
+  p { margin: 7px 0; text-align: justify; }
+  ul, ol { margin: 7px 0 7px 0; padding-left: 22px; }
+  li { margin: 3px 0; }
+  code {
+    font-family: Consolas, "Cascadia Mono", monospace; font-size: 9.5pt;
+    background: #eef2f6; padding: 1px 4px; border-radius: 3px; color: #0b4c73;
+  }
+  a { color: #0b5f9e; text-decoration: none; }
+
+  /* ---------- 封面 ---------- */
+  .cover { height: 258mm; display: flex; flex-direction: column; justify-content: center;
+           page-break-after: always; padding-left: 4mm; }
+  .cover .kicker { font-size: 11pt; letter-spacing: 3px; color: #0e7c5a; font-weight: 700; }
+  .cover h1 { font-size: 40pt; margin: 10px 0 4px 0; letter-spacing: 1px; }
+  .cover .sub { font-size: 15pt; color: #43535f; margin-bottom: 26px; }
+  .cover .bar { width: 72mm; height: 5px; background: #0e7c5a; margin: 18px 0 24px 0; }
+  .cover .meta { font-size: 10pt; color: #5b6a78; line-height: 2; }
+  .cover .meta b { color: #23272e; }
+  .cover .foot { margin-top: 40mm; font-size: 9pt; color: #8b97a3; }
+
+  /* ---------- 目录 ---------- */
+  .toc { page-break-after: always; }
+  .toc h2 { page-break-before: avoid; }
+  .toc ol { list-style: none; padding-left: 0; counter-reset: toc; }
+  .toc li { counter-increment: toc; margin: 6px 0; font-size: 11pt;
+            border-bottom: 1px dotted #ccd5de; padding-bottom: 5px; }
+  .toc li::before { content: counter(toc, decimal) ". "; color: #0e7c5a; font-weight: 700;
+                    font-family: Consolas, monospace; }
+  .toc li span.d { color: #74838f; font-size: 9.5pt; }
+
+  /* ---------- 提示块 ---------- */
+  .box { border-radius: 4px; padding: 9px 12px; margin: 11px 0; page-break-inside: avoid;
+         font-size: 10pt; border-left: 4px solid; }
+  .note { background: #eef6fb; border-color: #2f86c9; }
+  .tip  { background: #eefaf3; border-color: #0e9e6f; }
+  .warn { background: #fdf3ec; border-color: #d9713a; }
+  .box b { display: block; margin-bottom: 2px; }
+
+  /* ---------- 图 ---------- */
+  figure { margin: 13px 0 15px 0; page-break-inside: avoid; }
+  figure img { width: 100%; height: auto; display: block;
+               border: 1px solid #c9d3dc; border-radius: 3px; }
+  figcaption { font-size: 8.8pt; color: #6c7a87; margin-top: 5px; text-align: center; }
+  figure.w80 { width: 80%; margin-left: auto; margin-right: auto; }
+  figure.w62 { width: 62%; margin-left: auto; margin-right: auto; }
+  figure.w50 { width: 50%; margin-left: auto; margin-right: auto; }
+
+  /* 主界面标注 */
+  .shot { position: relative; }
+  .shot img { width: 100%; display: block; border: 1px solid #c9d3dc; border-radius: 3px; }
+  .shot .mk {
+    position: absolute; width: 17px; height: 17px; line-height: 17px; text-align: center;
+    background: #d93b3b; color: #fff; border-radius: 50%; font-size: 10px; font-weight: 700;
+    font-family: Consolas, monospace; transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 2px #fff;
+  }
+
+  /* ---------- 表格 ---------- */
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 12px 0; font-size: 9.6pt;
+          page-break-inside: avoid; }
+  th, td { border: 1px solid #cfd8e1; padding: 5px 7px; vertical-align: top; }
+  th { background: #eef2f6; font-weight: 700; text-align: left; }
+  tbody tr:nth-child(even) td { background: #fafbfc; }
+  td.k { width: 26%; font-weight: 600; white-space: nowrap; }
+
+  /* ---------- 代码/终端 ---------- */
+  pre {
+    font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.7pt; line-height: 1.55;
+    background: #1e242b; color: #dfe6ee; padding: 10px 12px; border-radius: 4px;
+    overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+    page-break-inside: avoid; margin: 10px 0;
+  }
+  pre.light { background: #f4f6f8; color: #23272e; border: 1px solid #d8dee6; }
+  pre .c { color: #7f8c99; }
+
+  .lead { font-size: 10.5pt; color: #3a4b5a; background: #f7f9fb; border: 1px solid #e2e8ee;
+          border-radius: 4px; padding: 10px 13px; margin: 0 0 14px 0; }
+  .kbd { display: inline-block; border: 1px solid #b8c2cc; border-bottom-width: 2px;
+         border-radius: 3px; padding: 0 5px; font-size: 9pt; background: #f6f8fa;
+         font-family: Consolas, monospace; }
+  .tag { display: inline-block; font-size: 8.5pt; padding: 0 6px; border-radius: 8px;
+         background: #e6f2ec; color: #0b6b4f; border: 1px solid #b9dccd; }
+  hr.end { border: 0; border-top: 1px dashed #ccd5de; margin: 18px 0; }
+</style>
+</head>
+<body>
+
+<!-- ======================= 封面 ======================= -->
+<div class="cover">
+  <div class="kicker">V R A M S T A G E</div>
+  <h1>显存调度器</h1>
+  <div class="sub">使用教程 · 从看懂界面到把显存腾出来</div>
+  <div class="bar"></div>
+  <div class="meta">
+    适用版本：<b>2.9.6（2026-12-06）</b><br>
+    运行平台：<b>Windows 10 / 11 64 位（.NET Framework 4.x，系统自带）</b><br>
+    文档形态：<b>图文教程 · A4 PDF</b><br>
+    配套图片：<b>manual/img/ 共 16 张实机截图</b>
+  </div>
+  <div class="foot">
+    本教程由同目录的「使用教程.html」生成。<br>
+    想改文字改那段 HTML 即可，图片在 img/ 里，改完重新导出 PDF。
+  </div>
+</div>
+
+<!-- ======================= 目录 ======================= -->
+<div class="toc">
+  <h2>目录</h2>
+  <ol>
+    <li>三分钟上手 <span class="d">打开它，看懂三个数字，腾出一次显存</span></li>
+    <li>它是什么，它不做什么 <span class="d">「暂存显存」这个说法要纠正一下</span></li>
+    <li>安装与文件 <span class="d">免安装，会生成哪些文件</span></li>
+    <li>界面地图 <span class="d">六个区域，一眼定位</span></li>
+    <li>显存面板 <span class="d">整卡读数、监看切换、编号规则</span></li>
+    <li>进程表 <span class="d">六列含义、颜色、排序、只看、刷新机制</span></li>
+    <li>单个进程能做什么 <span class="d">释放、恢复、启动、说明、锁定、加列表、进白名单</span></li>
+    <li>清场 <span class="d">开 AI / 开游戏之前，把桌面腾干净</span></li>
+    <li>自定义列表 <span class="d">像文件夹一样分组，没运行也能留着</span></li>
+    <li>自动优化 <span class="d">热迁移 / 冷迁移 / 分配策略</span></li>
+    <li>显卡分配 <span class="d">把 QQ、Steam 赶到核显上</span></li>
+    <li>显卡信息与多显卡支持 <span class="d">N 卡、A 卡、Intel 各自能读到什么</span></li>
+    <li>命令行 <span class="d">16 个参数，可脚本化</span></li>
+    <li>配置文件一览 <span class="d">四个 ini，一行一个意思</span></li>
+    <li>常见问题 <span class="d">数字对不上、路径读不到、恢复慢……</span></li>
+    <li>彩蛋与出处 <span class="d">按住 Ctrl 打开「帮助」</span></li>
+    <li>界面语言（中文 / English） <span class="d">一份 exe 两种语言，切换后自动重启</span></li>
+  </ol>
+</div>
+
+<!-- ======================= 1 ======================= -->
+<h2><span class="num">01</span>三分钟上手</h2>
+<p class="lead">如果你只想马上用一次，看这一页就够了。后面是每个功能的细节。</p>
+
+<h3>第一步：打开</h3>
+<p>双击 <code>VRAMStage.exe</code>。没有安装过程，不写注册表，不在系统目录放任何东西。窗口打开后会自动读一轮显卡和进程，右下角状态栏的「上次刷新」会显示刚才那次读数的时间。</p>
+
+<h3>第二步：看懂三个数字</h3>
+<p>窗口最上面那块「显存」面板，有三处是你每次都要看的：</p>
+<ul>
+  <li><b>标题</b>：「GPU 1：AMD Radeon(TM) 610M（共 465 MB）」——告诉你现在看的是哪块卡、这块卡总共多大。</li>
+  <li><b>已用 / 可用</b>：这一秒的真实占用。想开一个吃 8 GB 的模型，就看「可用」够不够。</li>
+  <li><b>进度条与占用率</b>：绿条是已用比例。<span class="tag">占用 21%</span> 这种数字是「显存占用」，不是 GPU 算力利用率。</li>
+</ul>
+
+<h3>第三步：腾一次显存</h3>
+<ol>
+  <li>在中间进程表里点中那个大户（比如 <code>python.exe</code>，ComfyUI 那个）。</li>
+  <li>点右侧「释放选中」。程序会先问一次，确认后它优先让应用自己卸载模型；没有卸载接口才结束进程。</li>
+  <li>看到「可用」变大了，就腾出来了。</li>
+  <li>想拉回来：点「恢复上次」。它跑的是 <code>staging\records\</code> 里最新那条 <code>.cmd</code>，带原始命令行，等于把刚才那个程序原样再启动一次。</li>
+</ol>
+
+<div class="box tip">
+  <b>一句实话先放这儿</b>
+  「把显存里的数据挪到硬盘、之后再原样搬回去」在 Windows 上做不到 —— CUDA 没有这种接口，NVIDIA 也不给普通进程做显存快照。这个工具做的是<b>能真正做到的那一半</b>：<b>让出</b>＝让程序自己卸载模型或结束进程；<b>恢复</b>＝重新加载（实测 5～15 秒）。所以「暂存」在这里的意思是：<b>释放显存 + 留一条能一键拉回来的启动命令</b>。
+</div>
+
+<!-- ======================= 2 ======================= -->
+<h2><span class="num">02</span>它是什么，它不做什么</h2>
+
+<h3>它是什么</h3>
+<table>
+  <thead><tr><th style="width:34%">能力</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td class="k">看整卡显存</td><td>总量 / 已用 / 可用 / 占用率 / 温度，一秒一刷新，可切换看哪块卡。</td></tr>
+    <tr><td class="k">看逐进程占用</td><td>数据来自 Windows 性能计数器「GPU Process Memory」，所以图形程序也有真实数字，不依赖 nvidia-smi。</td></tr>
+    <tr><td class="k">让出显存</td><td>单进程或一键全部。优先调用程序自己的卸载接口，接口不通才结束进程（会先确认）。</td></tr>
+    <tr><td class="k">一键恢复</td><td>每次释放都写一条 <code>.cmd</code> 恢复命令（含原始命令行），点一下就按原样拉回来。</td></tr>
+    <tr><td class="k">清场</td><td>开 AI / 开游戏之前，把非必要的桌面程序一次性关掉，腾出干净显存。</td></tr>
+    <tr><td class="k">换卡</td><td>写 Windows 自己的「图形首选项」，让 QQ、Steam 这类程序下次启动落到核显上。</td></tr>
+    <tr><td class="k">自动优化</td><td>按峰值规划：把主卡上的进程挪到另一块卡，先看预览再执行。</td></tr>
+    <tr><td class="k">分组与锁定</td><td>自定义列表（AI 工具 / 游戏）；锁定某个进程不让自动优化碰它。</td></tr>
+  </tbody>
+</table>
+
+<h3>它不做什么</h3>
+<ul>
+  <li><b>不做显存快照</b>：不存在「把 8 GB 显存数据原样冻结到硬盘」这回事，也没有「位级还原」。</li>
+  <li><b>不伪造数字</b>：读不到就说读不到（例如 <code>dwm.exe</code> 的路径显示「（无权限读取路径）」），不拿估算值冒充实测。</li>
+  <li><b>不替你决定关掉什么</b>：释放、清场、迁移，全都有确认或预览；绿色必要进程还有二次警告。</li>
+  <li><b>不动系统设置里的别的东西</b>：唯一写进系统的地方是 <code>HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences</code>，而且只在你自己点「应用到选中进程」时才写。</li>
+</ul>
+
+<!-- ======================= 3 ======================= -->
+<h2><span class="num">03</span>安装与文件</h2>
+
+<h3>装法：解压即用</h3>
+<p>把压缩包解到任意文件夹（路径里尽量不要有特殊符号），双击 <code>VRAMStage.exe</code>。删掉文件夹即卸载，不残留。</p>
+
+<h3>首次运行后目录里会出现的东西</h3>
+<table>
+  <thead><tr><th style="width:30%">文件 / 目录</th><th>作用</th></tr></thead>
+  <tbody>
+    <tr><td class="k">VRAMStage.exe</td><td>主程序，单文件（约 190 KB）。</td></tr>
+    <tr><td class="k">config.ini</td><td>界面设置：排序、是否锁定、自动挡阈值、上次看哪块卡、自动优化策略等。删掉就恢复默认。</td></tr>
+    <tr><td class="k">groups.ini</td><td>自定义列表（「AI 工具」「游戏」…）。删掉列表就没了，程序本身不受影响。</td></tr>
+    <tr><td class="k">pins.ini</td><td>「锁定到显卡」的记录，被锁的进程不参与自动优化。</td></tr>
+    <tr><td class="k">whitelist.ini</td><td>清场白名单，一行一个完整路径。可以直接手改。</td></tr>
+    <tr><td class="k">staging\records\</td><td>每次释放留下的恢复命令（<code>.cmd</code>）与元信息（<code>.txt</code>）。</td></tr>
+    <tr><td class="k">logs\app.log</td><td>运行日志，「帮助 → 打开日志」直接打开。</td></tr>
+  </tbody>
+</table>
+
+<div class="box note">
+  <b>关于杀毒软件</b>
+  2.9.5 起已经避开了火绒的误报（旧版代码里写着 <code>steam.exe</code> 这两个进程名，命中了火绒的「后门病毒(Backdoor/Steam)」规则，表现为 exe 一解压就被删）。如果换了别的杀软仍然拦，把解压出来的文件夹加进信任区即可 —— 程序本身不联网、不写注册表、不常驻。
+</div>
+
+<!-- ======================= 4 ======================= -->
+<h2><span class="num">04</span>界面地图</h2>
+<p class="lead">整块窗口从上到下、从左到右分成六个区域。下面这张图里的小红圈就是它们的位置。</p>
+
+<figure>
+  <div class="shot">
+    <img src="img/01-main.png" alt="主界面">
+    <span class="mk" style="left:4.5%;  top:4.2%;">1</span>
+    <span class="mk" style="left:2.2%;  top:13%;">2</span>
+    <span class="mk" style="left:74%;   top:12.5%;">3</span>
+    <span class="mk" style="left:2.2%;  top:30.5%;">4</span>
+    <span class="mk" style="left:25.5%; top:31.5%;">5</span>
+    <span class="mk" style="left:21%;   top:36%;">6</span>
+    <span class="mk" style="left:80%;   top:30.5%;">7</span>
+    <span class="mk" style="left:80%;   top:52.5%;">8</span>
+    <span class="mk" style="left:80%;   top:67.5%;">9</span>
+    <span class="mk" style="left:2.2%;  top:81%;">10</span>
+    <span class="mk" style="left:2.2%;  top:94%;">11</span>
+  </div>
+  <figcaption>图 4-1　主界面全貌（2.9.6，实机：RTX 5070 Ti Laptop + AMD 610M 核显）</figcaption>
+</figure>
+
+<table>
+  <thead><tr><th style="width:8%">编号</th><th style="width:24%">区域</th><th>一句话作用</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>菜单栏</td><td>文件 / 视图 / 列表 / 显卡 / 帮助。所有按钮功能这里都有一份。</td></tr>
+    <tr><td>2</td><td>显存面板</td><td>当前这块卡的总量、已用、可用、占用率、进度条。</td></tr>
+    <tr><td>3</td><td>监看下拉</td><td>换一块卡看。换的是整个面板的数字，不只是标题。</td></tr>
+    <tr><td>4</td><td>左侧列表栏</td><td>全部进程 / 清场白名单 / 你自己建的列表。</td></tr>
+    <tr><td>5</td><td>只看筛选</td><td>只看某一张卡上的进程（跟左边列表叠加）。</td></tr>
+    <tr><td>6</td><td>进程表</td><td>主体。六列：进程、PID、显存、类型、显卡、路径。</td></tr>
+    <tr><td>7</td><td>操作区</td><td>释放选中 / 全部释放 / 恢复上次 / 暂存文件夹 / 打开日志 / 刷新 / 启动进程 / 清场。</td></tr>
+    <tr><td>8</td><td>显卡分配</td><td>固定到某块卡、应用到选中进程、自动优化。</td></tr>
+    <tr><td>9</td><td>设置</td><td>排序方式、锁定列表、自动挡与阈值。</td></tr>
+    <tr><td>10</td><td>日志</td><td>最近几十条动作与读数来源，出问题时先看这里。</td></tr>
+    <tr><td>11</td><td>状态栏</td><td>上次刷新时间、暂存记录条数与占用空间。</td></tr>
+  </tbody>
+</table>
+
+<!-- ======================= 5 ======================= -->
+<h2><span class="num">05</span>显存面板</h2>
+
+<h3>五个读数分别是什么</h3>
+<table>
+  <thead><tr><th style="width:22%">读数</th><th>含义与来源</th></tr></thead>
+  <tbody>
+    <tr><td class="k">共 465 MB</td><td>这块卡的物理显存容量。N 卡来自 nvidia-smi，A 卡 / Intel 来自 DXGI。</td></tr>
+    <tr><td class="k">已用 / 可用</td><td>整卡当前占用与剩余。来自系统「GPU Adapter Memory」计数器，跟任务管理器同一个来源。</td></tr>
+    <tr><td class="k">占用 21%</td><td>已用 ÷ 总量。注意这是<b>显存占用率</b>，不是 GPU 算力利用率。</td></tr>
+    <tr><td class="k">绿条</td><td>上面那个百分比的图形版，越满越接近吃光。</td></tr>
+    <tr><td class="k">温度（N 卡）</td><td>只有 NVIDIA 读得到。AMD / Intel 的驱动不公开这个接口，所以那两家一直不显示，不是坏了。</td></tr>
+  </tbody>
+</table>
+
+<h3>「监看」下拉：换一块卡看</h3>
+<p>右上角的「监看」默认选显存最大的那块（笔记本上就是独显）。切到另一块卡，<b>整个面板</b>的数字都会跟着换：标题、已用、可用、占用率、进度条、温度。选择记在 <code>config.ini</code> 的 <code>watchgpu</code> 里，下次打开还是这块。</p>
+
+<h3>显卡编号：为什么和任务管理器不一样</h3>
+<div class="box warn">
+  <b>这一条最容易把人绕晕</b>
+  VRAMStage 的编号<b>固定按显存从大到小</b>：GPU 0 永远是最大的那块（笔记本上是独显）。<br>
+  Windows 自己按枚举顺序编号，那个顺序会随驱动、输出切换而变（实测重启后核显跑到过 GPU 0）。编号一跳，锁定和迁移预算就全对不上号，所以这里故意不用它。<br>
+  结论：<b>别看编号，看型号</b>。窗口里「本机显卡：GPU 0 = 型号…　GPU 1 = 型号…」那行才是准的。
+</div>
+
+<!-- ======================= 6 ======================= -->
+<h2><span class="num">06</span>进程表</h2>
+
+<h3>六列都是什么意思</h3>
+<table>
+  <thead><tr><th style="width:16%">列</th><th>含义</th></tr></thead>
+  <tbody>
+    <tr><td class="k">进程</td><td>可执行文件名。同一个程序开好几个，就列好几行（多个 python.exe 全都在）。</td></tr>
+    <tr><td class="k">PID</td><td>进程号。命令行 <code>--release</code> 用它。</td></tr>
+    <tr><td class="k">显存</td><td>这个进程此刻占的 MB。表头的小三角表示当前按这一列排序。</td></tr>
+    <tr><td class="k">类型</td><td>计算 / 图形 / 系统 / 未运行。A 卡和核显上，「计算」是按进程名认出来的（python、llama-server、ollama…），仅供参考。</td></tr>
+    <tr><td class="k">显卡</td><td>它现在落在哪块卡上。<code>GPU 0 锁</code> = 被锁定在这块卡；<code>GPU 1*</code> 带星 = 已经设成这块卡，但进程还在别处跑，下次启动才生效。</td></tr>
+    <tr><td class="k">路径</td><td>exe 的完整路径。显示「（无权限读取路径）」的是受保护进程（dwm.exe 之类），Windows 不让读。</td></tr>
+  </tbody>
+</table>
+
+<h3>颜色</h3>
+<ul>
+  <li><b>黑色</b>：普通程序，可以放。</li>
+  <li><b>绿色</b>：必要进程（dwm、csrss、explorer、显卡驱动组件…）。释放它们会先弹一个说明它干嘛、乱关会怎样的警告，默认按钮是「取消」。</li>
+  <li><b>灰色</b>：系统进程，占着但不建议动。</li>
+  <li><b>灰色斜体</b>：你列表里的成员，但现在<b>没在运行</b>。PID 和显存显示「—」。</li>
+</ul>
+
+<h3>排序：两种，随时切换</h3>
+<figure class="w80">
+  <img src="img/11-viewmenu.png" alt="视图菜单">
+  <figcaption>图 6-1　视图菜单：按名称排序 / 按显存排序（大→小）/ 锁定刷新</figcaption>
+</figure>
+<ul>
+  <li><b>按名称 A-Z</b>：行序固定，数字跳动也不会换位置，适合逐个翻看。</li>
+  <li><b>按显存 大→小</b>：一眼看到谁最占。代价是数值波动时行会移动。</li>
+  <li>直接点列头「进程」或「显存」也能切；再点一次同列切换正序 / 倒序。选择记进 <code>config.ini</code>。</li>
+</ul>
+
+<h3>「只看」：按显卡筛选</h3>
+<figure class="w62">
+  <img src="img/09-filter.png" alt="只看下拉">
+  <figcaption>图 6-2　「只看」下拉：全部显卡 / GPU 0 / GPU 1</figcaption>
+</figure>
+<p>选了之后只留下「主要占用那一块卡」的进程，并且和左侧列表（全部 / 白名单 / 自定义）<b>叠加过滤</b>。选择记在 <code>gpufilter</code> 里。</p>
+
+<h3>刷新机制：为什么有时候数字不动</h3>
+<div class="box tip">
+  <b>不用手动刷</b>
+  列表是<b>原位更新</b>：只改数字，不重建，所以滚动位置和选中的行不会丢。<br>
+  · 鼠标停在列表上会自动暂停刷新（方便你安心点选，不会点着点着行跑了）<br>
+  · 勾「锁定列表（停止刷新）」＝长期冻结，此时点「刷新」按钮仍然能强制刷一次<br>
+  · 状态栏「上次刷新」是那一轮读数的时间戳，数字对不上时先看它
+</div>
+
+<h3>多选</h3>
+<ul>
+  <li><span class="kbd">Ctrl</span> + 单击：一个一个加选；<span class="kbd">Shift</span> + 单击：选一段；<span class="kbd">Ctrl</span> + <span class="kbd">A</span>：全选。</li>
+  <li>右键落在没选中的行上，会先把那行选上，不会误操作到别处。</li>
+  <li>选了几个，右上「操作」的标题会变成「操作（已选 N 个）」；释放、加列表、锁定、加白名单，都是对所有选中行生效。</li>
+</ul>
+
+<!-- ======================= 7 ======================= -->
+<h2><span class="num">07</span>单个进程能做什么</h2>
+<p class="lead">在进程表里右键任意一行，弹出的就是下面这份菜单。菜单里每一项，右侧的按钮或顶部菜单也都有等价入口。</p>
+
+<figure class="w80">
+  <img src="img/06-context.png" alt="右键菜单">
+  <figcaption>图 7-1　进程右键菜单：启动这个进程 / 这个进程是干什么的… / 添加到列表 / 锁定到显卡 / 清场白名单 / 从当前列表移除</figcaption>
+</figure>
+
+<h3>① 释放（让出显存）</h3>
+<p>按钮「释放选中」，或顶部「文件 → 释放选中进程」。执行顺序是：</p>
+<ol>
+  <li>先试着走程序自己的卸载接口（ComfyUI 的 <code>/free</code>、llama.cpp 的 <code>/models/unload</code>、Ollama 的 <code>keep_alive=0</code>）。能卸干净就不用杀进程，程序还活着。</li>
+  <li>接口不通，才结束进程 —— 这时会先弹确认框，说明未保存的内容会丢。</li>
+  <li>每一次释放都在 <code>staging\records\</code> 写一条 <code>.cmd</code>（带原始命令行）和 <code>.txt</code>（元信息）。</li>
+</ol>
+
+<div class="box warn">
+  <b>绿色必要进程有二次确认</b>
+  点「释放」会先弹一个警告，写清它是什么、乱关会怎样，默认按钮是<b>「取消（推荐）」</b>。只有再点一次「仍要释放」才动手。「全部释放」和自动挡会直接跳过它们，不会误伤。
+</div>
+
+<h3>② 恢复</h3>
+<p>点「恢复上次」，跑的是 <code>staging\records\</code> 里<b>最新</b>那条 <code>.cmd</code>：同一个 exe、同一套命令行参数，等于把它原样再启动一次。实测 17 GB 的模型重新加载约 5～15 秒，取决于磁盘。</p>
+<p>想恢复更早的记录：点「暂存文件夹」，里面每条都是一对 <code>.cmd</code> + <code>.txt</code>，双击 <code>.cmd</code> 就跑。</p>
+
+<h3>③ 启动没在运行的进程</h3>
+<p>灰色斜体那行＝列表成员但现在没开。双击它、右键「启动这个进程」、或点「启动进程」按钮，都能直接拉起来；选中多个就一次拉起好几个。</p>
+<div class="box note">
+  <b>只按 exe 路径启动，不带原参数</b>
+  所以 ComfyUI 这种要带 <code>main.py</code> 参数的程序，还是得用它自己的启动脚本。启动后等 2.5 秒会自动刷一次，让它把显存吃上。
+</div>
+
+<h3>④ 这个进程是干什么的</h3>
+<figure class="w80">
+  <img src="img/07-desc.png" alt="进程说明">
+  <figcaption>图 7-2　进程说明框：用途、厂商、版本、启动命令行，可一键复制</figcaption>
+</figure>
+<p>内容按可信度依次退：内置系统进程表 → 常见软件表（QQ、Steam、浏览器、Python…）→ exe 自己的版本信息 → 按类型猜 → 老实说不知道。「复制」把整段发到剪贴板。</p>
+
+<h3>⑤ 添加到列表 / 从列表移除</h3>
+<p>「添加到列表 ▸」把你选中的进程放进某个自定义列表（AI 工具 / 游戏…）。加入列表<b>不会</b>把它从总列表里去掉，两边都能看到。反向操作是「从当前列表移除」。</p>
+
+<h3>⑥ 锁定到显卡（不参与自动优化）</h3>
+<p>「锁定到显卡 ▸」选一块卡，这个进程就不会被自动优化搬走，显卡列显示成 <code>GPU 0 锁</code>。记录在 <code>pins.ini</code>，重启程序还在。</p>
+
+<h3>⑦ 清场白名单</h3>
+<p>「清场白名单 ▸」加入 / 移除。进了白名单的程序，清场时一律不动。存在 <code>whitelist.ini</code>，一行一个完整路径，可以手改。</p>
+
+<h3>右侧「操作」区按钮一览</h3>
+<table>
+  <thead><tr><th style="width:24%">按钮</th><th>做什么</th></tr></thead>
+  <tbody>
+    <tr><td class="k">释放选中</td><td>对选中的所有行让出显存（见上）。</td></tr>
+    <tr><td class="k">全部释放</td><td>除必要进程外全部释放，会先弹确认，并说明跳过了几个必要进程。</td></tr>
+    <tr><td class="k">恢复上次</td><td>运行最新那条恢复命令。</td></tr>
+    <tr><td class="k">暂存文件夹</td><td>打开 <code>staging</code>，看所有释放记录。</td></tr>
+    <tr><td class="k">打开日志</td><td>打开 <code>logs\app.log</code>。</td></tr>
+    <tr><td class="k">刷新</td><td>强制读一次（锁定列表时也有效）。</td></tr>
+    <tr><td class="k">启动进程</td><td>拉起选中的、没在运行的列表成员。</td></tr>
+    <tr><td class="k">清场…</td><td>打开清场预览（下一章）。</td></tr>
+  </tbody>
+</table>
+
+<h3>顶部菜单对照表</h3>
+<figure class="w62">
+  <img src="img/10-filemenu.png" alt="文件菜单">
+  <figcaption>图 7-3　文件菜单：刷新(R) F5 / 释放选中进程(U) / 全部释放(A) / 恢复上次释放(E) / 退出(X)</figcaption>
+</figure>
+
+<h3>设置区三个开关（右下角）</h3>
+<table>
+  <thead><tr><th style="width:34%">控件</th><th>作用</th></tr></thead>
+  <tbody>
+    <tr><td class="k">排序</td><td>按名称 A-Z / 按显存 大→小，见第 6 章。</td></tr>
+    <tr><td class="k">锁定列表（停止刷新）</td><td>勾上就长期冻结数字，适合慢慢翻；此时点「刷新」按钮仍能强制刷一次。</td></tr>
+    <tr><td class="k">自动挡 ＋ 可用显存低于 N MB</td><td>无人值守模式：可用显存掉到阈值以下时，自动让出<b>白名单里</b>占用最大的进程。阈值默认 1500 MB。</td></tr>
+  </tbody>
+</table>
+
+<div class="box warn">
+  <b>「自动挡」用之前先把白名单理一遍</b>
+  它只会动白名单里的进程（不会碰系统进程，也不会碰白名单外的程序），但它是<b>自动</b>的 —— 一旦触发就会替你结束进程。<br>
+  两个前提：① 白名单里确实是你愿意被关掉的程序（例如 llama-server、出图脚本）；② 阈值别设得比日常占用还高，否则一开程序就被关。<br>
+  不想让它动手时，把「自动挡」的勾去掉即可，其它功能不受影响。
+</div>
+
+<!-- ======================= 8 ======================= -->
+<h2><span class="num">08</span>清场</h2>
+<p class="lead">开 AI、开游戏之前，把桌面上那些不用的程序一次性关掉，把显存和内存都腾干净。</p>
+
+<figure class="w80">
+  <img src="img/05-sweep.png" alt="清场预览">
+  <figcaption>图 8-1　清场预览：要关哪些、各占多少、合计多少、豁免几个，确认了才动手</figcaption>
+</figure>
+
+<h3>点「清场…」之后</h3>
+<p>先给你一张清单 —— 不是直接动手：</p>
+<ul>
+  <li>要关哪些程序、各占多少显存、合计多少；</li>
+  <li>白名单豁免了几个、必要进程有几个；</li>
+  <li>每个程序怎么处理：<b>直接结束</b>，或<b>先礼貌关闭，关不掉再强制</b>。</li>
+</ul>
+<p>点「清场」才执行；点「取消」什么都不会发生。</p>
+
+<h3>不会被动的东西</h3>
+<table>
+  <thead><tr><th style="width:30%">对象</th><th>原因</th></tr></thead>
+  <tbody>
+    <tr><td class="k">绿色必要进程</td><td>系统目录里的、显卡驱动组件、explorer、dwm…关了轻则功能失效，重则蓝屏。</td></tr>
+    <tr><td class="k">白名单里的</td><td>你自己标的「别动」，例如 ComfyUI 的 python.exe。</td></tr>
+    <tr><td class="k">VRAMStage 自己</td><td>关了自己就没了。</td></tr>
+    <tr><td class="k">既没显存又没窗口的</td><td>占不到 16 MB 又没有窗口，关了也没意义。</td></tr>
+  </tbody>
+</table>
+
+<h3>关闭方式：先礼后兵</h3>
+<p>有窗口的程序先发一条「请关闭」（等于替你点了窗口那个 ×），给它 3 秒自己退；还不走的，并且你勾了「没响应的程序强制结束」，才会被强杀。所以大部分程序能正常保存退出。</p>
+
+<h3>清场之后想找回来</h3>
+<p>关掉的程序会写一条批量恢复记录（<code>records\时间-清场.cmd</code>），点「恢复上次」就能把它们一次全开回来。</p>
+
+<!-- ======================= 9 ======================= -->
+<h2><span class="num">09</span>自定义列表</h2>
+<p class="lead">把常打交道的程序归成几组，像文件夹一样。它只影响显示，不影响释放逻辑。</p>
+
+<figure class="w62">
+  <img src="img/12-listmenu.png" alt="列表菜单">
+  <figcaption>图 9-1　列表菜单：新建列表 / 重命名当前列表 / 删除当前列表</figcaption>
+</figure>
+
+<figure class="w62">
+  <img src="img/08-newlist.png" alt="新建列表">
+  <figcaption>图 9-2　新建列表：输入名字（例如「AI 工具」「游戏」）</figcaption>
+</figure>
+
+<h3>建好之后长什么样</h3>
+<figure>
+  <img src="img/16-newlist-ok.png" alt="新建列表成功">
+  <figcaption>图 9-3　新建成功后：左侧多出「新列表 (0)」并已选中，顶部写着「列表「新列表」：0 个」，日志区记一条「新建列表: 新列表」</figcaption>
+</figure>
+<p>列表是空的，所以显示 0 个；接着在右边的「全部进程」里选中要放进去的程序，右键「添加到列表 ▸」选它即可。选中一个列表时，顶部那行统计会跟着变成这个列表的数目（「全部进程」时显示的是整机统计）。</p>
+
+<h3>规则</h3>
+<ul>
+  <li>左侧顺序固定：<b>全部进程</b>（永远第一，不能删）→ <b>清场白名单 (N)</b>（内置视图，不能改名/删除）→ 你自己建的列表。</li>
+  <li>加入列表不会把进程从总列表里去掉，两边都能看到。</li>
+  <li>成员按「可执行文件名 + 完整路径」记忆，所以<b>没在运行时也会显示</b>：灰色斜体、PID 与显存「—」、类型写「未运行」。</li>
+  <li>存在 <code>groups.ini</code>，关掉再开还在。</li>
+  <li>在列表里选中并释放，效果和在总列表里完全一样。</li>
+</ul>
+
+<h3>「清场白名单 (N)」这个内置视图</h3>
+<p>点进去只显示白名单里的进程；没在跑的也会列出来（灰色斜体、类型写「未运行」），方便你随时把不想关的东西移出去。在这个视图里点「从当前列表移除」＝移出白名单，改的是同一份 <code>whitelist.ini</code>。</p>
+
+<!-- ======================= 10 ======================= -->
+<h2><span class="num">10</span>自动优化</h2>
+<p class="lead">把主卡上的一些进程挪到另一块卡去。窗口会先算一份计划给你看，你点执行它才动。</p>
+
+<figure>
+  <img src="img/03-auto.png" alt="自动优化">
+  <figcaption>图 10-1　自动优化窗口：主显卡 / 主卡保留 / 目标卡保留，两页（热迁移、冷迁移）</figcaption>
+</figure>
+
+<h3>三个参数</h3>
+<table>
+  <thead><tr><th style="width:22%">参数</th><th>意思</th></tr></thead>
+  <tbody>
+    <tr><td class="k">主显卡</td><td>要腾空间的那块（默认显存最大的）。</td></tr>
+    <tr><td class="k">主卡保留</td><td>主卡上至少留多少 MB 不碰（默认 2000）。留得太少，桌面渲染会开始卡。</td></tr>
+    <tr><td class="k">目标卡保留</td><td>目标卡上留多少 MB 不碰（默认 300）。核显只有 465 MB 时，这个值就特别关键。</td></tr>
+  </tbody>
+</table>
+
+<h3>判断依据是「峰值」，不是瞬时值</h3>
+<p>程序每刷一次就记一个样本，取最近 3 分钟的最大值。所以刚启动时采样只有几秒，结论偏保守 —— <b>建议先开着跑几分钟再执行</b>。</p>
+
+<h3>三条硬规则（不会因为「想多腾点」就破）</h3>
+<ol>
+  <li><b>读不到路径的进程永远不进计划</b>（<code>dwm.exe</code> 这类受保护进程，Windows 不让读路径，也就没法给它设显卡偏好）；本程序自己也不进。系统进程参不参与，由「分配策略…」决定。</li>
+  <li><b>扣掉保留余量后必须放得下</b>这个进程的峰值（还多留 256 MB 缓冲）。放不下就标红「放不下」，绝不硬塞。</li>
+  <li><b>「结束并重启」是可选</b>（默认不勾）。不勾就只写设置，程序下次启动才落到新卡上。</li>
+</ol>
+
+<div class="box note">
+  <b>图 10-1 里预览为什么是空的</b>
+  那是实机状态：主卡是独显，上面除了 <code>dwm.exe</code>（路径读不到）没有别的常驻程序，所以一个都挪不了。窗口底部会直接写出原因，而不是让你对着空表猜。等你开着一个大模型再打开这个窗口，表格里就会列出候选进程。
+</div>
+
+<h3>热迁移 / 冷迁移</h3>
+<table>
+  <thead><tr><th style="width:18%">页</th><th>做什么</th><th style="width:26%">什么时候用</th></tr></thead>
+  <tbody>
+    <tr><td class="k">热迁移</td><td>结束进程再重新打开，<b>立刻生效</b>。未保存的内容会丢。</td><td>手上有明确的、能重开的服务（llama-server、出图脚本）。</td></tr>
+    <tr><td class="k">冷迁移</td><td>只写配置，<b>不碰正在跑的进程</b>，下次开机 / 下次启动生效。</td><td>不想打断当前工作，愿意等重启。</td></tr>
+  </tbody>
+</table>
+<p>冷迁移页的预算算法和任务管理器看到的不一样：不按「当前占用」算，而按「下次开机后每块卡会有多少」算 —— 每块卡的预计占用 = 所有归属这张卡的进程峰值之和（设了偏好按偏好，没设按它现在所在的卡）。所以之前热迁移过、还没重启的进程，会被算到它下次要去的卡上，不会被重复预留两份。</p>
+<p>窗口底部会直接写出来，超了就标红：</p>
+<pre class="light">GPU 0 · NVIDIA …   预计 1.42 GB / 11.66 GB   保留 1.95 GB   余 8.29 GB
+GPU 1 · AMD 610M   预计 555 MB / 469 MB      保留 300 MB    ⚠ 超 386 MB ← 下次开机会撑爆</pre>
+<p>看到撑爆就点「挪回主卡」：把超载那张卡上的进程改回主卡（只写配置），确认框会先列出是哪几个进程。</p>
+
+<h3>分配策略…</h3>
+<figure class="w80">
+  <img src="img/04-policy.png" alt="分配策略">
+  <figcaption>图 10-2　自动分配设置：系统进程参不参与、先进哪个、要不要禁止系统进程进目标卡</figcaption>
+</figure>
+<table>
+  <thead><tr><th style="width:34%">选项</th><th>作用</th></tr></thead>
+  <tbody>
+    <tr><td class="k">允许自动分配系统进程</td><td>取消勾＝系统进程一个都不碰（v2.8 及以前的老行为）。</td></tr>
+    <tr><td class="k">系统进程优先</td><td>先挪系统进程，自己开的程序留在独显 —— 这样清场时独显能腾干净。</td></tr>
+    <tr><td class="k">非系统进程优先</td><td>自己的程序先往核显塞，系统进程排后面。</td></tr>
+    <tr><td class="k">禁止将系统进程分配到目标显卡</td><td>勾着时系统进程一律不动，留在原来那块卡上。</td></tr>
+  </tbody>
+</table>
+<p>挑进程的次序：先按上面「优先谁」分组，组内按显存<b>从小到大</b>挑 —— 小进程先挪，零碎空隙也能用上，不会因为一个大进程放不下就整体卡住。三个开关存进 <code>config.ini</code> 的 <code>autosystem</code> / <code>autosysfirst</code> / <code>autonosystarget</code>。</p>
+<div class="box warn">
+  <b>系统进程在热迁移里只写配置、不结束</b>
+  换句话说，「热迁移」对系统进程也是下次开机才生效；只有普通程序才是真的结束 + 重启。
+</div>
+
+<!-- ======================= 11 ======================= -->
+<h2><span class="num">11</span>显卡分配</h2>
+<p class="lead">把 QQ、Steam、浏览器这类程序固定到核显上，让独显的显存留给模型和游戏。</p>
+
+<figure class="w62">
+  <img src="img/14-gpumenu.png" alt="显卡菜单">
+  <figcaption>图 11-1　显卡菜单：显卡信息 / 重新读取显卡列表 / 自动分配设置 / 打开 Windows 显卡设置</figcaption>
+</figure>
+
+<h3>三步操作</h3>
+<ol>
+  <li>在进程表里选中一个或多个进程。</li>
+  <li>右侧「显卡分配」里选好「把选中进程固定到：」（跟随系统默认 / GPU 0 · 型号 / GPU 1 · 型号）。</li>
+  <li>点「应用到选中进程」。</li>
+</ol>
+
+<h3>它到底写了什么</h3>
+<p>写的是 Windows 自己的 <b>图形首选项</b>：</p>
+<pre class="light">HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences</pre>
+<p>也就是「设置 → 系统 → 屏幕 → 显示卡 → 应用程序的自定义设置」里那一项。对应关系：</p>
+<table>
+  <thead><tr><th style="width:34%">下拉里选</th><th>写进去的值</th></tr></thead>
+  <tbody>
+    <tr><td class="k">跟随系统默认（不指定）</td><td>删掉这条设置</td></tr>
+    <tr><td class="k">GPU 0 · 型号（高性能）</td><td><code>GpuPreference=2</code></td></tr>
+    <tr><td class="k">GPU 1 · 型号（省电）</td><td><code>GpuPreference=1</code></td></tr>
+  </tbody>
+</table>
+
+<div class="box warn">
+  <b>三条必须说清楚的事</b>
+  <ol style="margin:4px 0 0 0">
+    <li><b>正在跑的进程不会当场搬走。</b>必须完全退出再启动（QQ 是托盘退出，不是关窗口）。生效前，进程表的显卡列会显示成 <code>GPU 1*</code> 带星的样子。</li>
+    <li>Windows 只提供「省电 / 高性能」两种偏好，<b>不是</b>「指定第几号 GPU」。两块卡时：省电＝小显存那块，高性能＝大显存那块；三块以上时中间那些没法单独指定。</li>
+    <li>游戏、驱动这类自己去选卡的程序不一定听这个设置；<b>CUDA 程序永远走 NVIDIA</b>，写了偏好也不会去核显。</li>
+  </ol>
+</div>
+
+<p>首选的那块卡不在时（比如在设备管理器里禁用了核显），Windows 会自动改用可用的卡，设置本身不会被删掉；把核显重新启用后又按原设置走。</p>
+
+<!-- ======================= 12 ======================= -->
+<h2><span class="num">12</span>显卡信息与多显卡支持</h2>
+
+<figure class="w80">
+  <img src="img/02-gpuinfo.png" alt="显卡信息">
+  <figcaption>图 12-1　「显卡信息」窗口：每块卡的厂商、容量、已用、占用率、温度、LUID 全部摊开</figcaption>
+</figure>
+
+<p>排查「为什么看不到我那块卡」「这个数字是哪来的」，就看这个窗口（菜单「显卡 → 显卡信息（这台机器读到了什么）…」）。里面每一项都注明了来源。</p>
+
+<h3>三家显卡分别能读到什么</h3>
+<table>
+  <thead><tr><th style="width:16%">厂商</th><th style="width:30%">数据来源</th><th>能读到</th></tr></thead>
+  <tbody>
+    <tr><td class="k">NVIDIA</td><td>nvidia-smi</td><td>显存、占用率、温度 —— 全都准。</td></tr>
+    <tr><td class="k">AMD</td><td>DXGI + 性能计数器</td><td>显存准；占用率来自 Windows 的「GPU Engine」计数器；<b>没有温度</b>。</td></tr>
+    <tr><td class="k">Intel</td><td>DXGI + 性能计数器</td><td>同上。Arc 独显某些驱动会把容量报成 0，这时改用系统「显存预算」，容量后面标「估的」。</td></tr>
+  </tbody>
+</table>
+<p>温度只有 N 卡读得到 —— Windows 没给通用的显卡温度接口，AMD / Intel 驱动也不公开，所以那两家温度一直空着，不是坏了。进程级的显存数字则与品牌无关，都来自 Windows 计数器。</p>
+
+<figure class="w62">
+  <img src="img/13-about.png" alt="关于">
+  <figcaption>图 12-2　「关于」窗口：一页说清程序定位、数据来源与显卡分配写在哪</figcaption>
+</figure>
+
+<!-- ======================= 13 ======================= -->
+<h2><span class="num">13</span>命令行</h2>
+<p class="lead">所有参数都是只读或单次动作，适合写进脚本、批处理、快捷方式。不带参数才是打开界面。</p>
+
+<table>
+  <thead><tr><th style="width:34%">命令</th><th>作用</th></tr></thead>
+  <tbody>
+    <tr><td class="k">--list</td><td>列出显卡和所有进程占用（表格形式，见下）。</td></tr>
+    <tr><td class="k">--gpu</td><td>只看原始读数：nvidia-smi 与 DXGI 两路并排，排查读数问题用。</td></tr>
+    <tr><td class="k">--gpudetails</td><td>把「显卡信息」窗口那段文字打到标准输出。</td></tr>
+    <tr><td class="k">--gpudetails-gui</td><td>直接弹出「显卡信息」窗口。</td></tr>
+    <tr><td class="k">--describe &lt;进程名或PID&gt;</td><td>打印这个进程是干什么的。</td></tr>
+    <tr><td class="k">--describe-gui &lt;进程名或PID&gt;</td><td>弹出进程说明框。</td></tr>
+    <tr><td class="k">--release &lt;PID&gt;</td><td>释放指定进程（让出显存），打印用了哪种方式。</td></tr>
+    <tr><td class="k">--restore</td><td>恢复最近一次释放。</td></tr>
+    <tr><td class="k">--sweep</td><td>只打印清场名单，不执行。</td></tr>
+    <tr><td class="k">--plan [主卡] [保留MB]</td><td>打印自动优化计划，不执行。</td></tr>
+    <tr><td class="k">--over</td><td>超载回迁建议：哪几个进程该挪回主卡。</td></tr>
+    <tr><td class="k">--forecast [主卡保留] [目标卡保留]</td><td>开机后每块卡预计占用多少。</td></tr>
+    <tr><td class="k">--pin &lt;进程名或PID&gt; &lt;GPU编号|-1&gt;</td><td>锁定到某块卡（-1 = 解除）。</td></tr>
+    <tr><td class="k">--setgpu &lt;进程名或PID&gt; &lt;0|1|2&gt;</td><td>写 Windows 显卡偏好：0 跟随系统、1 省电、2 高性能。</td></tr>
+    <tr><td class="k">--choices</td><td>打印「显卡」下拉里有哪些项、各自的值。</td></tr>
+    <tr><td class="k">--timing</td><td>刷新耗时诊断：每一步各花多少毫秒。</td></tr>
+    <tr><td class="k">--guard &lt;进程名或PID&gt;</td><td>测试模式：只显示必要进程警告，不释放。</td></tr>
+    <tr><td class="k">--egg</td><td>打印出处标记（见第 16 章）。</td></tr>
+  </tbody>
+</table>
+
+<h3>输出示例（本机实测）</h3>
+<p><b>VRAMStage.exe --gpu</b>　两路读数并排：</p>
+<pre>[nvidia-smi]
+  GPU 0: NVIDIA GeForce RTX 5070 Ti Laptop GPU  总 12227 MB / 已用 392 MB / 可用 11553 MB / 占用 0% / 48C
+[DXGI 厂商无关]
+  GPU 0: NVIDIA GeForce RTX 5070 Ti Laptop GPU  总 11944 MB / 已用 396 MB / 可用 11548 MB  预算 15216 MB  厂商 NVIDIA  估算容量 否  [luid luid_0x00000000_0x0000ee38]
+         占用率（GPU Engine 计数器）: 0%
+  GPU 1: AMD Radeon(TM) 610M  总 465 MB / 已用 429 MB / 可用 36 MB  预算 0 MB  厂商 AMD  估算容量 否  [luid luid_0x00000000_0x0000d451]
+         占用率（GPU Engine 计数器）: 54%</pre>
+
+<p><b>VRAMStage.exe --list</b>　整卡读数 + 逐进程表格（制表符分隔，可直接导进 Excel）：</p>
+<pre>GPU 0: NVIDIA GeForce RTX 5070 Ti Laptop GPU  总 11944 MB / 已用 396 MB / 可用 11548 MB / 占用 0% / 48C
+GPU 1: AMD Radeon(TM) 610M  总 465 MB / 已用 428 MB / 可用 37 MB / 占用 0% / -1C
+
+显存(MB)	PID	类型	显卡	进程
+4	24628	图形	GPU 1	AMDRSSrcExt.exe
+5	20716	系统	GPU 1	ApplicationFrameHost.exe
+549	2408	系统	GPU 0	dwm.exe
+205	6076	系统	GPU 1	explorer.exe
+48	23732	图形	GPU 1	msedge.exe
+...
+23	3336	图形	GPU 1	WindowsTerminal.exe</pre>
+
+<p><b>VRAMStage.exe --choices</b>　下拉里有哪些项：</p>
+<pre>[显卡下拉列表]
+  跟随系统默认（不指定）                        值=-1 可选=是
+  GPU 0 · GeForce RTX 5070 Ti Laptop（高性能）   值=2 可选=是
+  GPU 1 · Radeon 610M（省电）                   值=1 可选=是</pre>
+
+<p><b>VRAMStage.exe --egg</b>　出处标记：</p>
+<pre>hdhsgzg-451
+the code shop of H</pre>
+
+<div class="box tip">
+  <b>典型用法：ComfyUI 出图前先腾显存</b>
+  <pre class="light" style="margin:6px 0 0 0">VRAMStage.exe --release 12345 &amp;&amp; python main.py --listen</pre>
+</div>
+
+<!-- ======================= 14 ======================= -->
+<h2><span class="num">14</span>配置文件一览</h2>
+<p>全部是纯文本 ini，改坏了删掉即可（会回到默认值）。改之前先把程序关掉。</p>
+
+<h3>config.ini</h3>
+<table>
+  <thead><tr><th style="width:26%">键</th><th style="width:16%">默认</th><th>含义</th></tr></thead>
+  <tbody>
+    <tr><td class="k">auto</td><td>0</td><td>自动挡开关：可用显存低于阈值时自动让出。</td></tr>
+    <tr><td class="k">locked</td><td>0</td><td>锁定列表（停止刷新）。</td></tr>
+    <tr><td class="k">threshold</td><td>1500</td><td>自动挡阈值，单位 MB。</td></tr>
+    <tr><td class="k">sort / sortdir</td><td>mem / desc</td><td>排序字段（name / mem）与方向（asc / desc）。</td></tr>
+    <tr><td class="k">view</td><td>（空）</td><td>上次停在哪个列表。</td></tr>
+    <tr><td class="k">watchgpu</td><td>0</td><td>「监看」的是哪块卡。</td></tr>
+    <tr><td class="k">gpufilter</td><td>-1</td><td>「只看」筛选。-1 = 全部显卡。</td></tr>
+    <tr><td class="k">primarygpu</td><td>-1</td><td>自动优化的主卡。-1 = 自动选最大的。</td></tr>
+    <tr><td class="k">primaryreserve</td><td>2000</td><td>主卡保留 MB。</td></tr>
+    <tr><td class="k">targetreserve</td><td>300</td><td>目标卡保留 MB。</td></tr>
+    <tr><td class="k">autosystem</td><td>1</td><td>允许自动分配系统进程。</td></tr>
+    <tr><td class="k">autosysfirst</td><td>1</td><td>系统进程优先。</td></tr>
+    <tr><td class="k">autonosystarget</td><td>0</td><td>禁止系统进程进目标卡。</td></tr>
+  </tbody>
+</table>
+
+<h3>groups.ini / pins.ini / whitelist.ini</h3>
+<pre class="light"><span class="c"># groups.ini —— 自定义列表</span>
+[AI 工具]
+llama-server.exe|D:\software\llama.cpp\llama-server.exe
+python.exe|D:\software\comfyUIH3\python_embeded\python.exe
+
+<span class="c"># pins.ini —— 锁定（不参与自动优化）：GPU编号|完整路径</span>
+0|D:\software\llama.cpp\llama-server.exe
+
+<span class="c"># whitelist.ini —— 清场白名单，一行一个完整路径</span>
+D:\software\comfyUIH3\python_embeded\python.exe
+D:\software\QQ\QQ.exe</pre>
+
+<!-- ======================= 15 ======================= -->
+<h2><span class="num">15</span>常见问题</h2>
+
+<h4>Q1：这里的数字和任务管理器对不上？</h4>
+<p>三处可能不一样，都很正常：<b>①显卡编号</b>：这里按显存从大到小，任务管理器按枚举顺序（见第 5 章）；<b>②显存口径</b>：任务管理器把共享内存也算进「专用」之外，这里看的是专用显存；<b>③时间点</b>：状态栏「上次刷新」是这一轮的时间，两边不同步就差一截。</p>
+
+<h4>Q2：为什么 <code>dwm.exe</code> 的路径是「（无权限读取路径）」？</h4>
+<p>它是受保护进程，Windows 不给读路径。读不到路径就没法给它设显卡偏好，所以它永远不会被自动优化搬走，也不能被加进自定义列表或白名单（按路径记的）。</p>
+
+<h4>Q3：核显只有 465 MB，还能放东西吗？</h4>
+<p>能放很小的。所以「目标卡保留」默认给到 300 MB —— 465 减 300 只剩 165 MB 可分配。真要让核显接活，把目标卡保留调小（比如 80），并且只挪小进程。自动优化会标红「放不下」，不会硬塞。</p>
+
+<h4>Q4：释放之后「可用」没涨？</h4>
+<p>先看释放的是谁：系统进程（dwm 那些）的显存是桌面渲染必需的，让不出来；再看日志区写的是哪种方式 —— 如果是「卸载接口」，程序还活着，只是把模型卸了，占用会明显下降；如果只是「结束进程」，那进程没了，显存应该立刻回来。数字没动就点一次「刷新」。</p>
+
+<h4>Q5：恢复很慢 / 恢复失败？</h4>
+<p>恢复＝重新加载，17 GB 的模型约 5～15 秒，取决于磁盘。失败常见原因：<b>①</b>恢复记录里是<b>当时那台机器</b>的路径，换机器/挪了目录就失效；<b>②</b>程序要的参数在原始命令行里，但有些程序启动时会自己清理环境变量；<b>③</b>目标程序需要管理员权限。日志区会写失败原因。</p>
+
+<h4>Q6：点了「应用到选中进程」，怎么没搬过去？</h4>
+<p>Windows 没有「把正在跑的进程搬到另一块卡」的接口。写偏好只在<b>下次启动</b>时生效，所以进程表的显卡列会先显示成带星的 <code>GPU 1*</code>。要立刻生效只有两条路：自己重启那个程序，或用「自动优化 → 热迁移」让它替你结束 + 重启（会丢未保存内容）。</p>
+
+<h4>Q7：「全部释放」会不会把系统搞崩？</h4>
+<p>不会。它自动跳过绿色必要进程，并在确认框里写明跳过了几个。真要动必要进程，只能单条选中后点「释放」，而且还要过那道二次警告。</p>
+
+<h4>Q8：杀软报毒 / 解压后 exe 不见了？</h4>
+<p>2.9.5 起已经修掉了火绒的误报（原因见第 3 章）。如果换了别的杀软仍然拦截，把整个文件夹加进信任区；实在不行用 <code>--gpudetails</code> 这类命令行确认程序能跑，再排查是不是被隔离了。</p>
+
+<h4>Q9：能不能把这个工具发给别人？</h4>
+<p>可以，整个文件夹打包发出去即可，对方解压双击就能用。注意两点：对方的恢复记录路径对你不适用；对方如果是 A 卡/核显，温度那栏会是空的（正常）。</p>
+
+<h4>Q10：进程表里的行会跳来跳去，怎么稳一点？</h4>
+<p>排序切成「按名称 A-Z」就不跳了；或者把鼠标停在列表上（自动暂停刷新），再或者勾「锁定列表」，用「刷新」按钮手动更新。</p>
+
+<!-- ======================= 16 ======================= -->
+<h2><span class="num">16</span>彩蛋与出处</h2>
+<p class="lead">这一版埋了一枚防伪彩蛋。它不是功能，是出处标记 —— 别人把代码抄走改个名字，标记还会留在里面。</p>
+
+<figure class="w80">
+  <img src="img/15-egg.png" alt="彩蛋菜单">
+  <figcaption>图 16-1　按住 Ctrl 再点「帮助」，菜单最后会多出 <code>hdhsgzg-451 ▸ the code shop of H</code></figcaption>
+</figure>
+
+<h3>怎么看到它</h3>
+<ol>
+  <li><b>菜单里</b>：按住 <span class="kbd">Ctrl</span> 不放，点顶部「帮助(&amp;H)」。平时的三项（打开使用说明 / 打开日志 / 关于）下面会多出一项 <code>hdhsgzg-451</code>，展开是 <code>the code shop of H</code>，点它弹出说明。Ctrl 一松手，这一项自动消失。</li>
+  <li><b>命令行里</b>：<code>VRAMStage.exe --egg</code>。</li>
+</ol>
+
+<p>两个标记都写死在源码里（<code>VRAMStage.cs</code> 第 59 行的 <code>Egg</code> 类），编译进二进制，跟着源码走。详细位置和「怎么拿它验真伪」写在同目录的<b>「彩蛋说明.txt」</b>里。</p>
+
+<!-- ======================= 17 ======================= -->
+<h2><span class="num">17</span>界面语言（中文 / English）</h2>
+
+<p>3.0.0 起同一份 exe 就是双语版，不是两个安装包。切换入口有两个，效果一样：右下「设置」最下面一行的「语言：」，或者菜单「视图 → 界面语言 / Language」。</p>
+
+<figure class="w80">
+  <img src="img/17-lang-zh.png" alt="中文界面">
+  <figcaption>图 17-1　中文界面：右下「设置」的最后一行就是「语言：」，默认「中文」</figcaption>
+</figure>
+
+<p>选 English 之后会弹一句「现在就重启吗」：点<b>是</b>，程序自己关掉再起来，约两秒后整套界面就是英文；点<b>否</b>，这次不切换、配置也不改（当作没选）。</p>
+
+<figure class="w80">
+  <img src="img/18-lang-en.png" alt="英文界面">
+  <figcaption>图 17-2　英文界面：标题、菜单、表头、按钮、日志全英文；窗口标题变成 VRAMStage VRAM Scheduler</figcaption>
+</figure>
+
+<h3>英文版翻译到什么程度</h3>
+<table>
+  <thead><tr><th style="width:26%">位置</th><th>英文</th></tr></thead>
+  <tbody>
+    <tr><td class="k">窗口 / 菜单 / 表头 / 按钮</td><td>全英文</td></tr>
+    <tr><td class="k">对话框</td><td>自动优化、清场、显卡信息、关于、进程说明，全英文</td></tr>
+    <tr><td class="k">日志与状态栏</td><td>全英文，包括「刷新耗时 803 ms」这类带数字的动态句子</td></tr>
+    <tr><td class="k">命令行</td><td>全英文（<code>--list</code> / <code>--plan</code> / <code>--sweep</code> …），因为读的是同一份 config.ini</td></tr>
+    <tr><td class="k">文件名、目录名</td><td><b>不翻译</b>：<code>staging\</code>、<code>logs\</code>、<code>使用说明.txt</code>、<code>显存管理器.ico</code> 都保持原名</td></tr>
+    <tr><td class="k">进程类型（系统 / 图形 / 计算）</td><td>显示时是 System / Graphics / Compute；程序内部比较仍用中文原值，翻译只发生在显示这一层</td></tr>
+  </tbody>
+</table>
+
+<h3>语言存在哪</h3>
+<p>config.ini 里多一行 <code>lang=zh</code> 或 <code>lang=en</code>，默认 zh。想直接用文本编辑器改成英文也行，改完重新打开程序即可，不必进设置点一圈。</p>
+
+<h3>为什么切换要重启</h3>
+<p>界面是 WinForms 逐个控件建起来的，菜单、表头、对话框的文字在建的时候就已经发出去了；运行时逐句换字很容易出现「一半中文一半英文」的半成品。所以做法是：把语言写进配置 → 自己重启 → 新进程整套按新语言重建界面，干净利落，也不会漏掉某个弹窗。</p>
+
+<p>翻译表单独放在源码 <code>LangTable.cs</code> 里，一行一条 <code>m["中文"] = "English";</code>，共 586 条（含 <code>{0}</code> 这类动态模板）。觉得哪个词别扭，改那一行重新编译即可，不用碰主体代码；查漏也简单 —— 切到英文走一圈，哪句还是中文，就说明那句没进表。</p>
+
+<hr class="end">
+<p style="font-size:9pt;color:#7a8794;text-align:center;">
+  VRAMStage 显存调度器 3.0.0 · 使用教程<br>
+  本 PDF 由同目录 <code>使用教程.html</code> + <code>img/</code> 生成；改完 HTML 重新导出即可，图片可单独替换。
+</p>
+
+</body>
+</html>
