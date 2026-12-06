@@ -146,7 +146,6 @@
     <li>命令行 <span class="d">16 个参数，可脚本化</span></li>
     <li>配置文件一览 <span class="d">四个 ini，一行一个意思</span></li>
     <li>常见问题 <span class="d">数字对不上、路径读不到、恢复慢……</span></li>
-    <li>彩蛋与出处 <span class="d">按住 Ctrl 打开「帮助」</span></li>
     <li>界面语言（中文 / English） <span class="d">一份 exe 两种语言，切换后自动重启</span></li>
   </ol>
 </div>
@@ -779,37 +778,21 @@ D:\software\QQ\QQ.exe</pre>
 <p>排序切成「按名称 A-Z」就不跳了；或者把鼠标停在列表上（自动暂停刷新），再或者勾「锁定列表」，用「刷新」按钮手动更新。</p>
 
 <!-- ======================= 16 ======================= -->
-<h2><span class="num">16</span>彩蛋与出处</h2>
-<p class="lead">这一版埋了一枚防伪彩蛋。它不是功能，是出处标记 —— 别人把代码抄走改个名字，标记还会留在里面。</p>
-
-<figure class="w80">
-  <img src="img/15-egg.png" alt="彩蛋菜单">
-  <figcaption>图 16-1　按住 Ctrl 再点「帮助」，菜单最后会多出 <code>hdhsgzg-451 ▸ the code shop of H</code></figcaption>
-</figure>
-
-<h3>怎么看到它</h3>
-<ol>
-  <li><b>菜单里</b>：按住 <span class="kbd">Ctrl</span> 不放，点顶部「帮助(&amp;H)」。平时的三项（打开使用说明 / 打开日志 / 关于）下面会多出一项 <code>hdhsgzg-451</code>，展开是 <code>the code shop of H</code>，点它弹出说明。Ctrl 一松手，这一项自动消失。</li>
-  <li><b>命令行里</b>：<code>VRAMStage.exe --egg</code>。</li>
-</ol>
-
-<p>两个标记都写死在源码里（<code>VRAMStage.cs</code> 第 59 行的 <code>Egg</code> 类），编译进二进制，跟着源码走。详细位置和「怎么拿它验真伪」写在同目录的<b>「彩蛋说明.txt」</b>里。</p>
-
-<!-- ======================= 17 ======================= -->
-<h2><span class="num">17</span>界面语言（中文 / English）</h2>
+<!-- ======================= 16 ======================= -->
+<h2><span class="num">16</span>界面语言（中文 / English）</h2>
 
 <p>3.0.0 起同一份 exe 就是双语版，不是两个安装包。切换入口有两个，效果一样：右下「设置」最下面一行的「语言：」，或者菜单「视图 → 界面语言 / Language」。</p>
 
 <figure class="w80">
   <img src="img/17-lang-zh.png" alt="中文界面">
-  <figcaption>图 17-1　中文界面：右下「设置」的最后一行就是「语言：」，默认「中文」</figcaption>
+  <figcaption>图 16-1　中文界面：右下「设置」的最后一行就是「语言：」，默认「中文」</figcaption>
 </figure>
 
 <p>选 English 之后会弹一句「现在就重启吗」：点<b>是</b>，程序自己关掉再起来，约两秒后整套界面就是英文；点<b>否</b>，这次不切换、配置也不改（当作没选）。</p>
 
 <figure class="w80">
   <img src="img/18-lang-en.png" alt="英文界面">
-  <figcaption>图 17-2　英文界面：标题、菜单、表头、按钮、日志全英文；窗口标题变成 VRAMStage VRAM Scheduler</figcaption>
+  <figcaption>图 16-2　英文界面：标题、菜单、表头、按钮、日志全英文；窗口标题变成 VRAMStage VRAM Scheduler</figcaption>
 </figure>
 
 <h3>英文版翻译到什么程度</h3>
