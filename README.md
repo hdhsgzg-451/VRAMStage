@@ -103,5 +103,3 @@ logs\           日志          staging\       恢复命令（.cmd）与记录
 ## 许可
 
 MIT，见 [LICENSE](LICENSE)。
-
-彩蛋与出处见 [彩蛋说明.txt](彩蛋说明.txt)。
