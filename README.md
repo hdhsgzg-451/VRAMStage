@@ -3,7 +3,7 @@
 > 看清楚每块显卡、每个进程各占了多少显存；要腾地方的时候，一键让出，再一键拿回来。
 > Windows 10/11，单文件 exe，免安装，不写注册表。
 
-**English version: [VRAMStage-EN](https://github.com/…) — same exe, English UI and English manual.**
+**English version: [VRAMStage-EN](https://github.com/hdhsgzg-451/VRAMStage-EN) — same exe, English UI and English manual.**
 
 ---
 
